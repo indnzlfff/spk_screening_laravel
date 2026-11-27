@@ -123,11 +123,14 @@ Pengujian memakai `Http::fake()`, sehingga hasil otomatis tidak bergantung pada 
 
 **Hasil eksekusi yang dilampirkan:** 4 pengujian lulus dengan 16 assertion. Angka ini berdasarkan tangkapan layar terminal yang diberikan pemilik proyek. Demonstrasi browser juga menunjukkan endpoint daftar provinsi dan pilihan alamat Jawa Timur > Kabupaten Pasuruan > Kraton > Tambakrejo > kode pos 67151.
 
-Bukti ada di folder `docs/bukti-api/`:
+Screenshot bukti terbaru (27 November 2026) disimpan di `docs/bukti-api/revisi-2026-11-27/`:
 
-1. `endpoint-provinsi.png` - respons JSON endpoint provinsi lokal.
-2. `form-pilihan-wilayah.png` - pilihan wilayah dan kode pos pada form pendaftaran.
-3. `pengujian-otomatis.png` - hasil empat skenario otomatis lulus.
+1. `01-form-wilayah-terpilih.png` - pilihan Provinsi sampai Kode Pos pada formulir.
+2. `02-api-provinsi.json.png` - respons endpoint provinsi lokal.
+3. `03-pengujian-region-api.png` - hasil empat skenario otomatis lulus.
+4. `04-respons-villages-kode-pos.png` - respons daftar kelurahan/desa beserta `postal_code`.
+
+Screenshot formulir dipotong agar data identitas dan alamat rinci tidak masuk ke dokumen. Screenshot Network juga tidak menyertakan URL draft pendaftaran.
 
 ## Prompt AI, hasil analisis, dan verifikasi mandiri
 
