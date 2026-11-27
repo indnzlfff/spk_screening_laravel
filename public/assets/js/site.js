@@ -51,14 +51,18 @@
     const lightbox = document.getElementById('site-lightbox');
     const image = lightbox?.querySelector('[data-lightbox-image]');
     const caption = lightbox?.querySelector('[data-lightbox-caption]');
+    let lightboxTrigger = null;
     const close = () => {
         if (!lightbox) return;
         lightbox.hidden = true;
         document.body.style.overflow = '';
         if (image) image.src = '';
+        lightboxTrigger?.focus();
+        lightboxTrigger = null;
     };
     document.querySelectorAll('[data-lightbox-src]').forEach((button) => button.addEventListener('click', () => {
         if (!lightbox || !image) return;
+        lightboxTrigger = button;
         image.src = button.dataset.lightboxSrc;
         image.alt = button.dataset.lightboxAlt || '';
         if (caption) caption.textContent = button.dataset.lightboxCaption || '';
@@ -68,53 +72,102 @@
     }));
     lightbox?.querySelectorAll('[data-lightbox-close]').forEach((button) => button.addEventListener('click', close));
     lightbox?.addEventListener('click', (event) => { if (event.target === lightbox) close(); });
-    document.addEventListener('keydown', (event) => { if (event.key === 'Escape') close(); });
+    document.addEventListener('keydown', (event) => {
+        if (!lightbox || lightbox.hidden) return;
+        if (event.key === 'Escape') close();
+        if (event.key === 'Tab') {
+            event.preventDefault();
+            lightbox.querySelector('[data-lightbox-close]')?.focus();
+        }
+    });
+
+    const capitalizeValue = (value, mode) => {
+        if (mode === 'words') {
+            return value.toLocaleLowerCase('id-ID').replace(/(^|[\s'-])(\p{L})/gu, (match, separator, letter) => separator + letter.toLocaleUpperCase('id-ID'));
+        }
+        let capitalizeNext = true;
+        return value.replace(/\p{L}/gu, (letter) => {
+            if (!capitalizeNext) return letter;
+            capitalizeNext = false;
+            return letter.toLocaleUpperCase('id-ID');
+        }).replace(/([.!?]\s+|\n+)\p{L}/gu, (match) => match.toLocaleUpperCase('id-ID'));
+    };
+    document.querySelectorAll('[data-capitalize]').forEach((input) => {
+        if (input.dataset.capitalizeBound === 'true') return;
+        input.dataset.capitalizeBound = 'true';
+        const formatInput = (event) => {
+            if (event?.isComposing) return;
+            const mode = input.dataset.capitalize;
+            const start = input.selectionStart;
+            const end = input.selectionEnd;
+            const value = input.value;
+            const formatted = capitalizeValue(value, mode);
+            if (formatted === value) return;
+            input.value = formatted;
+            if (start !== null && end !== null) {
+                input.setSelectionRange(
+                    capitalizeValue(value.slice(0, start), mode).length,
+                    capitalizeValue(value.slice(0, end), mode).length,
+                );
+            }
+        };
+        input.addEventListener('input', formatInput);
+        input.addEventListener('compositionend', formatInput);
+        input.addEventListener('blur', formatInput);
+        formatInput();
+    });
+    document.querySelectorAll('[data-lowercase]').forEach((input) => {
+        input.addEventListener('input', () => {
+            const start = input.selectionStart;
+            const value = input.value;
+            const formatted = value.toLocaleLowerCase('id-ID');
+            if (formatted === value) return;
+            input.value = formatted;
+            if (start !== null) input.setSelectionRange(start, start);
+        });
+        input.addEventListener('blur', () => { input.value = input.value.trim().toLocaleLowerCase('id-ID'); });
+    });
+    document.querySelectorAll('.material-form .field').forEach((field) => {
+        const control = field.querySelector('input:not([type="checkbox"]), select, textarea');
+        if (!control) return;
+        const updateValueState = () => field.classList.toggle('has-value', Boolean(control.value));
+        control.addEventListener('input', updateValueState);
+        control.addEventListener('change', updateValueState);
+        updateValueState();
+    });
+    document.querySelectorAll('[data-password-toggle]').forEach((button) => button.addEventListener('click', () => {
+        const input = button.parentElement.querySelector('input');
+        const reveal = input.type === 'password';
+        input.type = reveal ? 'text' : 'password';
+        button.classList.toggle('is-visible', reveal);
+        button.setAttribute('aria-pressed', String(reveal));
+        button.setAttribute('aria-label', reveal ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+    }));
+    document.addEventListener('submit', (event) => {
+        if (event.defaultPrevented) return;
+        const form = event.target.closest?.('[data-loading-form]');
+        const button = form?.querySelector('[data-loading-submit]');
+        if (!button || button.disabled) return;
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+        button.textContent = button.dataset.loadingLabel || 'Menyimpan...';
+    });
 
     const wizard = document.querySelector('[data-registration-wizard]');
     if (wizard) {
         const pages = [...wizard.querySelectorAll('[data-wizard-step]')];
         const indicators = [...document.querySelectorAll('[data-wizard-indicator]')];
         const pageOne = wizard.querySelector('[data-wizard-step="1"]');
-        const pageTwo = wizard.querySelector('[data-wizard-step="2"]');
+        const questionnaireProgress = document.querySelector('[data-questionnaire-progress]');
+        const progressFill = questionnaireProgress?.querySelector('[data-questionnaire-progress-fill]');
+        const progressLabel = questionnaireProgress?.querySelector('[data-questionnaire-progress-label]');
+        const aspectLabel = questionnaireProgress?.querySelector('[data-questionnaire-aspect-label]');
+        const progressDots = [...(questionnaireProgress?.querySelectorAll('.questionnaire-dots i') || [])];
         const parentName = wizard.querySelector('#nama_ayah');
         const motherName = wizard.querySelector('#nama_ibu');
         const password = wizard.querySelector('#password_orangtua');
         const passwordConfirmation = wizard.querySelector('#konfirmasi_password_orangtua');
-
-        const capitalizeValue = (value, mode) => {
-            if (mode === 'words') {
-                return value.toLocaleLowerCase('id-ID').replace(/(^|[\s'-])(\p{L})/gu, (match, separator, letter) => separator + letter.toLocaleUpperCase('id-ID'));
-            }
-            let capitalizeNext = true;
-            return value.replace(/\p{L}/gu, (letter) => {
-                if (!capitalizeNext) return letter;
-                capitalizeNext = false;
-                return letter.toLocaleUpperCase('id-ID');
-            }).replace(/([.!?]\s+|\n+)\p{L}/gu, (match) => match.toLocaleUpperCase('id-ID'));
-        };
-
-        wizard.querySelectorAll('[data-capitalize]').forEach((input) => {
-            const formatInput = (event) => {
-                if (event?.isComposing) return;
-                const mode = input.dataset.capitalize;
-                const start = input.selectionStart;
-                const end = input.selectionEnd;
-                const value = input.value;
-                const formatted = capitalizeValue(value, mode);
-                if (formatted === value) return;
-                input.value = formatted;
-                if (start !== null && end !== null) {
-                    input.setSelectionRange(
-                        capitalizeValue(value.slice(0, start), mode).length,
-                        capitalizeValue(value.slice(0, end), mode).length,
-                    );
-                }
-            };
-            input.addEventListener('input', formatInput);
-            input.addEventListener('compositionend', formatInput);
-            input.addEventListener('blur', formatInput);
-            formatInput();
-        });
+        const storageKey = wizard.dataset.questionnaireKey;
 
         const updateCustomValidity = () => {
             const hasParentName = Boolean(parentName?.value.trim() || motherName?.value.trim());
@@ -140,13 +193,30 @@
                 if ('inert' in page) page.inert = !isCurrent;
             });
             indicators.forEach((indicator) => {
-                const isCurrent = Number(indicator.dataset.wizardIndicator) === step;
+                const stage = Number(indicator.dataset.wizardIndicator);
+                const currentStage = step === 1 ? 1 : 2;
+                const isCurrent = stage === currentStage;
                 indicator.classList.toggle('is-active', isCurrent);
-                indicator.classList.toggle('is-complete', Number(indicator.dataset.wizardIndicator) < step);
+                indicator.classList.toggle('is-complete', stage < currentStage);
                 if (isCurrent) indicator.setAttribute('aria-current', 'step');
                 else indicator.removeAttribute('aria-current');
             });
             wizard.dataset.currentStep = String(step);
+            if (questionnaireProgress) {
+                const isQuestionnaire = step > 1;
+                questionnaireProgress.hidden = !isQuestionnaire;
+                if (isQuestionnaire) {
+                    const aspectStep = step - 1;
+                    const currentPage = pages.find((page) => Number(page.dataset.wizardStep) === step);
+                    if (progressLabel) progressLabel.textContent = `Langkah ${aspectStep} dari 6`;
+                    if (aspectLabel) aspectLabel.textContent = ` — ${currentPage?.dataset.aspectName || ''}`;
+                    if (progressFill) progressFill.style.width = `${Math.min(100, aspectStep / 6 * 100)}%`;
+                    progressDots.forEach((dot, index) => {
+                        dot.classList.toggle('is-active', index === aspectStep - 1);
+                        dot.classList.toggle('is-complete', index < aspectStep - 1);
+                    });
+                }
+            }
             if (shouldScroll) {
                 wizard.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
                 window.setTimeout(() => pages.find((page) => Number(page.dataset.wizardStep) === step)?.querySelector('h2')?.focus({ preventScroll: true }), reducedMotion ? 0 : 250);
@@ -182,40 +252,79 @@
             issue.region.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
         };
 
+        const getQuestionPageIssue = (page) => {
+            const names = [...new Set([...page.querySelectorAll('input[type="radio"]')].map((input) => input.name))];
+            for (const name of names) {
+                const options = [...page.querySelectorAll('input[type="radio"]')].filter((input) => input.name === name);
+                if (!options.some((input) => input.checked)) return options[0] || null;
+            }
+            return null;
+        };
+        const reportQuestionPageIssue = (page, input) => {
+            const message = page.querySelector('[data-step-error]');
+            if (message) message.hidden = false;
+            input?.focus({ preventScroll: true });
+            input?.closest('.question')?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
+        };
+
+        let savedAnswers = {};
+        if (storageKey) {
+            try {
+                const stored = localStorage.getItem(storageKey);
+                if (stored) savedAnswers = JSON.parse(stored) || {};
+            } catch (_) { savedAnswers = {}; }
+        }
+        wizard.querySelectorAll('.answer-option input[type="radio"]').forEach((input) => {
+            const group = [...wizard.querySelectorAll('input[type="radio"]')].filter((option) => option.name === input.name);
+            if (!group.some((option) => option.checked) && savedAnswers[input.name]) {
+                input.checked = input.value === String(savedAnswers[input.name]);
+            }
+            input.closest('.answer-option')?.classList.toggle('is-selected', input.checked);
+            input.addEventListener('change', () => {
+                const options = [...wizard.querySelectorAll('input[type="radio"]')].filter((option) => option.name === input.name);
+                options.forEach((option) => option.closest('.answer-option')?.classList.toggle('is-selected', option.checked));
+                savedAnswers[input.name] = input.value;
+                try { if (storageKey) localStorage.setItem(storageKey, JSON.stringify(savedAnswers)); } catch (_) {}
+                input.closest('[data-wizard-step]')?.querySelector('[data-step-error]')?.setAttribute('hidden', '');
+            });
+        });
+
         wizard.noValidate = true;
         wizard.classList.add('is-ready');
         showStep(Number(wizard.dataset.initialStep || 1), false);
-        wizard.querySelector('[data-wizard-next]')?.addEventListener('click', () => {
-            const issue = getPageOneIssue();
-            if (issue) { reportPageOneIssue(issue); return; }
-            showStep(2);
-        });
-        wizard.querySelector('[data-wizard-back]')?.addEventListener('click', () => showStep(1));
-        wizard.addEventListener('submit', (event) => {
-            const issue = getPageOneIssue();
-            if (issue) {
-                event.preventDefault();
-                showStep(1, false);
-                window.requestAnimationFrame(() => reportPageOneIssue(issue));
+        wizard.querySelectorAll('[data-wizard-next]').forEach((button) => button.addEventListener('click', () => {
+            const step = Number(wizard.dataset.currentStep || 1);
+            const currentPage = pages.find((page) => Number(page.dataset.wizardStep) === step);
+            if (step === 1) {
+                const issue = getPageOneIssue();
+                if (issue) { reportPageOneIssue(issue); return; }
+                showStep(2);
                 return;
             }
-            const invalid = firstInvalidControl(pageTwo);
-            if (!invalid) return;
-            event.preventDefault();
-            showStep(2, false);
-            window.requestAnimationFrame(() => {
-                invalid.reportValidity();
-                invalid.focus({ preventScroll: true });
-                invalid.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
-            });
-        });
-        pageTwo?.querySelectorAll('.answer-option input').forEach((input) => {
-            input.closest('.answer-option').classList.toggle('is-selected', input.checked);
-            input.addEventListener('change', () => {
-                wizard.querySelectorAll('.answer-option input').forEach((option) => {
-                    if (option.name === input.name) option.closest('.answer-option').classList.toggle('is-selected', option.checked);
-                });
-            });
+            const issue = currentPage ? getQuestionPageIssue(currentPage) : null;
+            if (issue) { reportQuestionPageIssue(currentPage, issue); return; }
+            showStep(Math.min(step + 1, pages.length));
+        }));
+        wizard.querySelectorAll('[data-wizard-back]').forEach((button) => button.addEventListener('click', () => {
+            const step = Number(wizard.dataset.currentStep || 1);
+            showStep(Math.max(1, step - 1));
+        }));
+        wizard.addEventListener('submit', (event) => {
+            const dataIssue = getPageOneIssue();
+            if (dataIssue) {
+                event.preventDefault();
+                showStep(1, false);
+                window.requestAnimationFrame(() => reportPageOneIssue(dataIssue));
+                return;
+            }
+            for (const page of pages.filter((item) => Number(item.dataset.wizardStep) > 1)) {
+                const issue = getQuestionPageIssue(page);
+                if (!issue) continue;
+                event.preventDefault();
+                showStep(Number(page.dataset.wizardStep), false);
+                window.requestAnimationFrame(() => reportQuestionPageIssue(page, issue));
+                return;
+            }
         });
     }
 
@@ -225,10 +334,12 @@
             .map((select) => [select.dataset.regionLevel, select]));
         const selectsWrap = regionForm.querySelector('[data-region-selects]');
         const fallbackWrap = regionForm.querySelector('[data-region-fallback]');
+        const fallbackNotice = regionForm.querySelector('[data-region-fallback-notice]');
         const fallbackInputs = [...regionForm.querySelectorAll('[data-fallback-name]')];
         const base = regionForm.dataset.apiBase.replace(/\/$/, '');
         const cache = new Map();
         let revision = 0;
+        let availablePostalCodes = [];
 
         const getData = async (path) => {
             if (!cache.has(path)) {
@@ -276,6 +387,13 @@
             select.disabled = true;
         };
 
+        const resetPostal = (placeholder = 'Pilih kelurahan/desa terlebih dahulu') => {
+            const postal = levels.postal;
+            availablePostalCodes = [];
+            postal.replaceChildren(new Option(placeholder, ''));
+            postal.disabled = true;
+        };
+
         const activateManualEntry = () => {
             const currentValues = {
                 provinsi: levels.province.value,
@@ -285,6 +403,7 @@
                 kode_pos: levels.postal.value,
             };
             selectsWrap.hidden = true;
+            if (fallbackNotice) fallbackNotice.hidden = false;
             Object.values(levels).forEach((select) => { select.disabled = true; });
             fallbackInputs.forEach((input) => {
                 input.name = input.dataset.fallbackName;
@@ -304,44 +423,41 @@
             postal: regionForm.dataset.oldPostal || '',
         };
 
-        const setPostal = (village, requestedPostal = '') => {
+        const setPostal = (village, requestedPostal = '', districtPostalCodes = []) => {
             const postal = levels.postal;
-            postal.replaceChildren(new Option('Pilih kode pos', ''));
-            if (village?.postal_code && /^\d{5}$/.test(String(village.postal_code))) {
-                postal.add(new Option(village.postal_code, village.postal_code));
-                postal.value = village.postal_code;
-                postal.disabled = false;
-                return true;
-            }
-            if (requestedPostal && /^\d{5}$/.test(requestedPostal)) {
-                postal.add(new Option(requestedPostal, requestedPostal));
-                postal.value = requestedPostal;
-                postal.disabled = false;
-                return true;
-            }
-            resetSelect(postal, 'Kode pos belum tersedia');
-            return false;
+            const villagePostalCode = String(village?.postal_code || '');
+            const codes = /^\d{5}$/.test(villagePostalCode)
+                ? [villagePostalCode]
+                : [...new Set(districtPostalCodes.map(String).filter((code) => /^\d{5}$/.test(code)))];
+            postal.replaceChildren(new Option(codes.length ? 'Pilih kode pos' : 'Kode pos belum tersedia', ''));
+            codes.forEach((code) => postal.add(new Option(code, code)));
+            postal.disabled = codes.length === 0;
+            postal.value = requestedPostal && codes.includes(requestedPostal) ? requestedPostal : '';
+            return codes.length > 0;
         };
 
         const loadVillages = async (selectedVillage = '', selectedPostal = '', currentRevision = revision) => {
             const districtId = selectedId(levels.district);
             resetSelect(levels.village, 'Memuat kelurahan/desa…');
-            resetSelect(levels.postal, 'Terisi setelah memilih kelurahan/desa');
+            resetPostal();
             if (!districtId) return;
-            const items = await getData(`/villages/${encodeURIComponent(districtId)}.json`);
+            const items = await getData(`/districts/${encodeURIComponent(districtId)}/villages`);
             if (currentRevision !== revision) return;
             setOptions(levels.village, items, 'Pilih kelurahan/desa', selectedVillage);
+            availablePostalCodes = [...new Set(items
+                .map((item) => String(item.postal_code || ''))
+                .filter((code) => /^\d{5}$/.test(code)))];
             const village = items.find((item) => item.name === levels.village.value);
-            if (village && !setPostal(village, selectedPostal)) activateManualEntry();
+            if (village) setPostal(village, selectedPostal, availablePostalCodes);
         };
 
         const loadDistricts = async (selectedDistrict = '', selectedVillage = '', selectedPostal = '', currentRevision = revision) => {
             const regencyId = selectedId(levels.regency);
             resetSelect(levels.district, 'Memuat kecamatan…');
             resetSelect(levels.village, 'Pilih kecamatan terlebih dahulu');
-            resetSelect(levels.postal, 'Terisi setelah memilih kelurahan/desa');
+            resetPostal();
             if (!regencyId) return;
-            const items = await getData(`/districts/${encodeURIComponent(regencyId)}.json`);
+            const items = await getData(`/regencies/${encodeURIComponent(regencyId)}/districts`);
             if (currentRevision !== revision) return;
             setOptions(levels.district, items, 'Pilih kecamatan', selectedDistrict);
             if (levels.district.value) await loadVillages(selectedVillage, selectedPostal, currentRevision);
@@ -352,9 +468,9 @@
             resetSelect(levels.regency, 'Memuat kabupaten/kota…');
             resetSelect(levels.district, 'Pilih kabupaten/kota terlebih dahulu');
             resetSelect(levels.village, 'Pilih kecamatan terlebih dahulu');
-            resetSelect(levels.postal, 'Terisi setelah memilih kelurahan/desa');
+            resetPostal();
             if (!provinceId) return;
-            const items = await getData(`/regencies/${encodeURIComponent(provinceId)}.json`);
+            const items = await getData(`/provinces/${encodeURIComponent(provinceId)}/regencies`);
             if (currentRevision !== revision) return;
             setOptions(levels.regency, items, 'Pilih kabupaten/kota', selectedRegency);
             if (levels.regency.value) await loadDistricts(selectedDistrict, selectedVillage, selectedPostal, currentRevision);
@@ -363,7 +479,7 @@
         const restoreOldSelection = async () => {
             const currentRevision = ++revision;
             try {
-                const items = await getData('/provinces.json');
+                const items = await getData('/provinces');
                 if (currentRevision !== revision) return;
                 setOptions(levels.province, items, 'Pilih provinsi', old.province);
                 if (levels.province.value) {
@@ -394,8 +510,78 @@
         });
         levels.village.addEventListener('change', () => {
             const village = [...levels.village.options].find((option) => option.value === levels.village.value);
-            if (village && !setPostal({ postal_code: village.dataset.postalCode })) activateManualEntry();
+            if (village) setPostal({ postal_code: village.dataset.postalCode }, '', availablePostalCodes);
+            else resetPostal();
         });
         restoreOldSelection();
     }
+})();
+
+(() => {
+    const wrapperSelector = '[data-ajax-pagination-wrapper]';
+    const wait = (milliseconds) => new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+
+    const getPaginationLink = (target) => {
+        const link = target instanceof Element ? target.closest('a[href]') : null;
+        if (!link || !link.closest(wrapperSelector) || !link.closest('.training-pagination, .pagination')) return null;
+        return link;
+    };
+
+    const showLoading = (wrapper) => {
+        wrapper.setAttribute('aria-busy', 'true');
+        let indicator = wrapper.querySelector('[data-ajax-table-loading]');
+        if (!indicator) {
+            indicator = document.createElement('div');
+            indicator.className = 'ajax-table-loading';
+            indicator.dataset.ajaxTableLoading = '';
+            indicator.setAttribute('role', 'status');
+            indicator.setAttribute('aria-live', 'polite');
+            indicator.textContent = 'Memuat...';
+            wrapper.append(indicator);
+        }
+    };
+
+    const loadTable = async (url, pushHistory = true) => {
+        const wrapper = document.querySelector(wrapperSelector);
+        if (!wrapper || wrapper.getAttribute('aria-busy') === 'true') return;
+
+        const targetUrl = new URL(url, window.location.href);
+        if (targetUrl.origin !== window.location.origin) return;
+
+        showLoading(wrapper);
+        const request = fetch(targetUrl.href, {
+            headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' },
+            credentials: 'same-origin',
+        });
+
+        try {
+            const [response] = await Promise.all([request, wait(300)]);
+            if (!response.ok) throw new Error(`Pagination request failed: ${response.status}`);
+
+            const html = await response.text();
+            const parsed = new DOMParser().parseFromString(html, 'text/html');
+            const partial = parsed.querySelector('[data-ajax-table-content]');
+            if (!partial) throw new Error('Pagination response did not contain the table partial.');
+
+            wrapper.innerHTML = partial.innerHTML;
+            wrapper.removeAttribute('aria-busy');
+            if (pushHistory) window.history.pushState({ ajaxPagination: true }, '', targetUrl.href);
+        } catch (error) {
+            console.error('Gagal memuat halaman tabel:', error);
+            window.location.assign(targetUrl.href);
+        }
+    };
+
+    document.addEventListener('click', (event) => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = getPaginationLink(event.target);
+        if (!link || link.target && link.target !== '_self') return;
+
+        event.preventDefault();
+        loadTable(link.href);
+    });
+
+    window.addEventListener('popstate', () => {
+        if (document.querySelector(wrapperSelector)) loadTable(window.location.href, false);
+    });
 })();

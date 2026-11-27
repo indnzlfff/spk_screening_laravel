@@ -41,4 +41,11 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI'),
     ],
 
+    'indonesia_regions' => [
+        'base_url' => env('INDONESIA_REGIONS_API_BASE_URL', 'https://www.emsifa.com/api-wilayah-indonesia/v2'),
+        'timeout' => (int) env('INDONESIA_REGIONS_API_TIMEOUT', 8),
+        'connect_timeout' => (int) env('INDONESIA_REGIONS_API_CONNECT_TIMEOUT', 3),
+        'cache_minutes' => (int) env('INDONESIA_REGIONS_API_CACHE_MINUTES', 1440),
+    ],
+
 ];
